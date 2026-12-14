@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/call_background" android:gravity="center_horizontal"
+    android:orientation="vertical" android:padding="24dp">
+
+    <TextView android:id="@+id/callNumber" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="64dp" android:gravity="center"
+        android:textColor="@color/white" android:textSize="32sp" />
+    <TextView android:id="@+id/callStatus" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center"
+        android:textColor="@color/white" android:textSize="18sp" />
+    <View android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" />
+
+    <LinearLayout android:id="@+id/controls" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnMute"
+                style="@style/CallControl" android:text="@string/mute" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnAudio"
+                style="@style/CallControl" android:text="@string/audio" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnHold"
+                style="@style/CallControl" android:text="@string/hold" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnRecord"
+                style="@style/CallControl" android:text="@string/record" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnKeypad"
+                style="@style/CallControl" android:text="@string/keypad" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <com.google.android.material.button.MaterialButton android:id="@+id/btnAnswer"
+        android:layout_width="match_parent" android:layout_height="64dp"
+        android:layout_marginTop="24dp" android:text="@string/answer" app:backgroundTint="@color/green" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/btnHangup"
+        android:layout_width="match_parent" android:layout_height="64dp"
+        android:layout_marginTop="12dp" android:text="@string/hangup" app:backgroundTint="@color/red" />
+</LinearLayout>

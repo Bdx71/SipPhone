@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@color/primary" android:orientation="vertical" android:padding="16dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/app_name" android:textColor="@color/white"
+            android:textSize="22sp" android:textStyle="bold" />
+        <TextView android:id="@+id/statusText" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:textColor="@color/white" />
+        <TextView android:id="@+id/balanceText" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:paddingTop="8dp"
+            android:textColor="@color/white" android:textSize="18sp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+
+        <LinearLayout android:id="@+id/pageDialer" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center_vertical">
+                <EditText android:id="@+id/dialInput" android:layout_width="0dp"
+                    android:layout_height="64dp" android:layout_weight="1"
+                    android:background="@null" android:gravity="center"
+                    android:hint="@string/number_hint" android:inputType="text"
+                    android:maxLines="1" android:textSize="28sp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDelete" style="?attr/borderlessButtonStyle"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/delete" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/dialPad" android:layout_width="match_parent"
+                android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnCall" android:layout_width="match_parent"
+                android:layout_height="64dp" android:text="@string/call" android:textSize="18sp"
+                app:backgroundTint="@color/green" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/pageHistory" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnClearHistory" style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="end" android:text="@string/clear_history" />
+            <TextView android:id="@+id/historyEmpty" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:gravity="center"
+                android:padding="32dp" android:text="@string/no_history" />
+            <ListView android:id="@+id/historyList" android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/pageContacts" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone">
+            <EditText android:id="@+id/contactSearch" android:layout_width="match_parent"
+                android:layout_height="56dp" android:layout_marginHorizontal="12dp"
+                android:hint="@string/search" android:inputType="text" />
+            <TextView android:id="@+id/contactEmpty" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:gravity="center"
+                android:padding="32dp" android:text="@string/no_contacts" />
+            <ListView android:id="@+id/contactList" android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </LinearLayout>
+
+        <ScrollView android:id="@+id/pageSettings" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Field" android:hint="@string/user">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/setUser" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Field" android:hint="@string/password" app:endIconMode="password_toggle">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/setPassword" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:inputType="textPassword" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Field" android:hint="@string/server">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/setServer" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:inputType="textUri" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Field" android:hint="@string/auth_user">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/setAuthUser" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <RadioGroup android:id="@+id/setTransport" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="horizontal">
+                    <RadioButton android:id="@+id/udp" android:layout_width="0dp"
+                        android:layout_height="48dp" android:layout_weight="1" android:text="UDP" />
+                    <RadioButton android:id="@+id/tcp" android:layout_width="0dp"
+                        android:layout_height="48dp" android:layout_weight="1" android:text="TCP" />
+                    <RadioButton android:id="@+id/tls" android:layout_width="0dp"
+                        android:layout_height="48dp" android:layout_weight="1" android:text="TLS" />
+                </RadioGroup>
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Field" android:hint="@string/balance_url">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/setBalanceUrl" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:inputType="textUri" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Field" android:hint="@string/balance_key">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/setBalanceKey" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/setAutoRecord" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="@string/auto_record" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSave" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    android:text="@string/save" />
+                <com.google.android.material.button.MaterialButton style="?attr/materialButtonOutlinedStyle"
+                    android:id="@+id/btnBattery" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    android:text="@string/battery" />
+                <com.google.android.material.button.MaterialButton style="?attr/materialButtonOutlinedStyle"
+                    android:id="@+id/btnLogout" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    android:text="@string/logout" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/nav" android:layout_width="match_parent"
+        android:layout_height="wrap_content" app:labelVisibilityMode="labeled" app:menu="@menu/nav" />
+</LinearLayout>
