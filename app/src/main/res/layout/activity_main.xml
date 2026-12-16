@@ -22,6 +22,10 @@
 
         <LinearLayout android:id="@+id/pageDialer" android:layout_width="match_parent"
             android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFromAccount" style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:visibility="gone" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:gravity="center_vertical">
                 <EditText android:id="@+id/dialInput" android:layout_width="0dp"
@@ -71,66 +75,48 @@
             android:layout_height="match_parent" android:visibility="gone">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="vertical" android:padding="16dp">
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Field" android:hint="@string/user">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/setUser" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
-                </com.google.android.material.textfield.TextInputLayout>
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Field" android:hint="@string/password" app:endIconMode="password_toggle">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/setPassword" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:inputType="textPassword" />
-                </com.google.android.material.textfield.TextInputLayout>
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Field" android:hint="@string/server">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/setServer" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:inputType="textUri" />
-                </com.google.android.material.textfield.TextInputLayout>
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Field" android:hint="@string/auth_user">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/setAuthUser" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
-                </com.google.android.material.textfield.TextInputLayout>
-                <RadioGroup android:id="@+id/setTransport" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:orientation="horizontal">
-                    <RadioButton android:id="@+id/udp" android:layout_width="0dp"
-                        android:layout_height="48dp" android:layout_weight="1" android:text="UDP" />
-                    <RadioButton android:id="@+id/tcp" android:layout_width="0dp"
-                        android:layout_height="48dp" android:layout_weight="1" android:text="TCP" />
-                    <RadioButton android:id="@+id/tls" android:layout_width="0dp"
-                        android:layout_height="48dp" android:layout_weight="1" android:text="TLS" />
-                </RadioGroup>
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Field" android:hint="@string/balance_url">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/setBalanceUrl" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:inputType="textUri" />
-                </com.google.android.material.textfield.TextInputLayout>
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Field" android:hint="@string/balance_key">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/setBalanceKey" android:layout_width="match_parent"
-                        android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
-                </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView style="@style/SectionTitle" android:layout_marginTop="0dp"
+                    android:text="@string/accounts" />
+                <LinearLayout android:id="@+id/accountList" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical" />
+                <TextView android:id="@+id/accountsEmpty" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:gravity="center"
+                    android:padding="16dp" android:text="@string/no_accounts" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAddAccount" style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/add_account" />
+
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/setAutoRecord" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="@string/auto_record" />
+                    android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                    android:text="@string/auto_record" />
+
+                <TextView style="@style/SectionTitle" android:text="@string/language" />
+                <RadioGroup android:id="@+id/setLang" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:orientation="vertical">
+                    <RadioButton android:id="@+id/langAuto" android:layout_width="match_parent"
+                        android:layout_height="48dp" android:text="@string/lang_auto" />
+                    <RadioButton android:id="@+id/langEn" android:layout_width="match_parent"
+                        android:layout_height="48dp" android:text="@string/lang_en" />
+                    <RadioButton android:id="@+id/langBn" android:layout_width="match_parent"
+                        android:layout_height="48dp" android:text="@string/lang_bn" />
+                </RadioGroup>
+
+                <TextView style="@style/SectionTitle" android:text="@string/audio_section" />
+                <TextView android:id="@+id/audioInfo" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:paddingBottom="8dp"
+                    android:background="?android:attr/selectableItemBackground" />
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSave" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                    android:text="@string/save" />
-                <com.google.android.material.button.MaterialButton style="?attr/materialButtonOutlinedStyle"
+                    android:id="@+id/btnBluetooth" style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/bt_settings" />
+                <com.google.android.material.button.MaterialButton
+                    style="?attr/materialButtonOutlinedStyle"
                     android:id="@+id/btnBattery" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:layout_marginTop="8dp"
                     android:text="@string/battery" />
-                <com.google.android.material.button.MaterialButton style="?attr/materialButtonOutlinedStyle"
-                    android:id="@+id/btnLogout" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                    android:text="@string/logout" />
             </LinearLayout>
         </ScrollView>
     </FrameLayout>

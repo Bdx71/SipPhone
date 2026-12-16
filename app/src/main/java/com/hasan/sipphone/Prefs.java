@@ -15,7 +15,8 @@ final class Prefs {
         return get(c).getString(key, "");
     }
 
+    /** True if at least one enabled account exists. */
     static boolean hasAccount(Context c) {
-        return !str(c, "user").isEmpty() && !str(c, "server").isEmpty();
+        return Accounts.hasAny(c);
     }
 }

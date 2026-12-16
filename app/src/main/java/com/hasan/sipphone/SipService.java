@@ -72,8 +72,8 @@ public class SipService extends Service {
     private void goForeground(boolean inCall) {
         Notification n = new NotificationCompat.Builder(this, CH_SERVICE)
                 .setSmallIcon(R.drawable.ic_call)
-                .setContentTitle(getString(R.string.app_name))
-                .setContentText(getString(inCall ? R.string.in_call : R.string.waiting_calls))
+                .setContentTitle(Lang.str(this, R.string.app_name))
+                .setContentText(Lang.str(this, inCall ? R.string.in_call : R.string.waiting_calls))
                 .setContentIntent(activity(this, inCall ? CallActivity.class : MainActivity.class, 10, false))
                 .setOngoing(true)
                 .build();
@@ -105,15 +105,15 @@ public class SipService extends Service {
     private static void createChannels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CH_SERVICE,
-                c.getString(R.string.channel_service), NotificationManager.IMPORTANCE_LOW));
+                Lang.str(c, R.string.channel_service), NotificationManager.IMPORTANCE_LOW));
         NotificationChannel incoming = new NotificationChannel(CH_INCOMING,
-                c.getString(R.string.channel_incoming), NotificationManager.IMPORTANCE_HIGH);
+                Lang.str(c, R.string.channel_incoming), NotificationManager.IMPORTANCE_HIGH);
         incoming.setSound(null, null); // The SIP core plays the ringtone.
         incoming.enableVibration(true);
         incoming.setVibrationPattern(new long[]{0, 800, 800, 800, 800, 800});
         nm.createNotificationChannel(incoming);
         nm.createNotificationChannel(new NotificationChannel(CH_MISSED,
-                c.getString(R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT));
+                Lang.str(c, R.string.channel_missed), NotificationManager.IMPORTANCE_DEFAULT));
     }
 
     private static PendingIntent activity(Context c, Class<?> target, int request, boolean answer) {
@@ -128,7 +128,7 @@ public class SipService extends Service {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         createChannels(c);
         if (state == Call.State.IncomingReceived) {
-            showIncoming(c, SipManager.numberOf(call));
+            showIncoming(c, SipManager.numberOf(call), SipManager.get(c).callAccountLabel());
         } else if (state == Call.State.OutgoingInit) {
             if (running != null) running.goForeground(true);
         } else if (state == Call.State.Connected) {
@@ -141,21 +141,22 @@ public class SipService extends Service {
         }
     }
 
-    private static void showIncoming(Context c, String number) {
+    private static void showIncoming(Context c, String number, String account) {
         PendingIntent open = activity(c, CallActivity.class, 11, false);
         PendingIntent answer = activity(c, CallActivity.class, 12, true);
         PendingIntent decline = PendingIntent.getBroadcast(c, 13, new Intent(c, CallReceiver.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Person caller = new Person.Builder().setName(number).setImportant(true).build();
-        Notification n = new NotificationCompat.Builder(c, CH_INCOMING)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(c, CH_INCOMING)
                 .setSmallIcon(R.drawable.ic_call)
                 .setStyle(NotificationCompat.CallStyle.forIncomingCall(caller, decline, answer))
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setContentIntent(open)
                 .setFullScreenIntent(open, true)
-                .setOngoing(true)
-                .build();
+                .setOngoing(true);
+        if (!account.isEmpty()) builder.setContentText(Lang.str(c, R.string.via_account, account));
+        Notification n = builder.build();
         try {
             c.getSystemService(NotificationManager.class).notify(ID_INCOMING, n);
         } catch (RuntimeException ignored) {
@@ -168,12 +169,12 @@ public class SipService extends Service {
         }
     }
 
-    static void showMissed(Context c, String number) {
+    static void showMissed(Context c, String number, String account) {
         createChannels(c);
         Notification n = new NotificationCompat.Builder(c, CH_MISSED)
                 .setSmallIcon(R.drawable.ic_call)
-                .setContentTitle(c.getString(R.string.missed_call))
-                .setContentText(number)
+                .setContentTitle(Lang.str(c, R.string.missed_call))
+                .setContentText(account.isEmpty() ? number : number + "  •  " + account)
                 .setContentIntent(activity(c, MainActivity.class, 14, false))
                 .setAutoCancel(true)
                 .build();

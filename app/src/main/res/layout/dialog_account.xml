@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="8dp">
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field" android:hint="@string/account_label">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/accLabel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="text" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field" android:hint="@string/user">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/accUser" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field" android:hint="@string/password" app:endIconMode="password_toggle">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/accPassword" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="textPassword" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field" android:hint="@string/server">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/accServer" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="textUri" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field" android:hint="@string/auth_user">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/accAuthUser" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <RadioGroup
+            android:id="@+id/accTransport" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="horizontal">
+            <RadioButton android:id="@+id/accUdp" android:layout_width="0dp"
+                android:layout_height="48dp" android:layout_weight="1" android:text="UDP" />
+            <RadioButton android:id="@+id/accTcp" android:layout_width="0dp"
+                android:layout_height="48dp" android:layout_weight="1" android:text="TCP" />
+            <RadioButton android:id="@+id/accTls" android:layout_width="0dp"
+                android:layout_height="48dp" android:layout_weight="1" android:text="TLS" />
+        </RadioGroup>
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field" android:hint="@string/balance_url">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/accBalanceUrl" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="textUri" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Field" android:hint="@string/balance_key">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/accBalanceKey" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="textNoSuggestions" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/accEnabled" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginBottom="8dp"
+            android:text="@string/account_enabled" />
+    </LinearLayout>
+</ScrollView>

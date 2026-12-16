@@ -2,6 +2,7 @@ package com.hasan.sipphone;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -20,6 +21,7 @@ import android.text.format.DateUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -39,6 +41,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 import org.json.JSONObject;
+import org.linphone.core.AudioDevice;
 import org.linphone.core.RegistrationState;
 
 import java.io.ByteArrayOutputStream;
@@ -68,7 +71,12 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
 
     private SipManager sip;
     private EditText dialInput;
-    private TextView statusText, balanceText;
+    private TextView statusText, balanceText, audioInfo;
+    private MaterialButton fromButton;
+    private LinearLayout accountList;
+    private BottomNavigationView nav;
+    private int balanceSeq;
+    private boolean btRequestedByUser;
     private final List<Row> contacts = new ArrayList<>();
     private ArrayAdapter<Row> historyAdapter, contactAdapter;
     private String contactFilter = "";
@@ -88,8 +96,24 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
         setupDialer();
         setupLists();
         setupSettings();
-        setupTabs();
+        setupTabs(state == null);
         askPermissions();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("tab", nav.getSelectedItemId());
+    }
+
+    @Override
+    protected void onRestoreInstanceState(@NonNull Bundle saved) {
+        super.onRestoreInstanceState(saved);
+        int tab = saved.getInt("tab", 0);
+        if (tab != 0) {
+            nav.setSelectedItemId(tab);
+            applyTab(tab);
+        }
     }
 
     @Override
@@ -103,6 +127,7 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
     protected void onResume() {
         super.onResume();
         onSipChanged();
+        updateFromButton();
         loadHistory();
         loadContacts();
         refreshBalance();
@@ -119,11 +144,35 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
 
     @Override
     public void onSipChanged() {
-        RegistrationState s = sip.registration();
-        if (!Prefs.hasAccount(this)) statusText.setText(R.string.not_configured);
-        else if (s == RegistrationState.Ok) statusText.setText(R.string.connected);
-        else if (s == RegistrationState.Failed) statusText.setText(R.string.failed);
-        else statusText.setText(R.string.connecting);
+        updateStatus();
+        updateAccountRows();
+        updateAudioInfo();
+    }
+
+    private void updateStatus() {
+        List<SipAccount> all = Accounts.all(this);
+        List<SipAccount> on = Accounts.enabled(this);
+        if (all.isEmpty()) {
+            statusText.setText(R.string.not_configured);
+        } else if (on.isEmpty()) {
+            statusText.setText(R.string.all_off);
+        } else {
+            int ok = 0;
+            int bad = 0;
+            for (SipAccount a : on) {
+                RegistrationState st = sip.registrationOf(a.id);
+                if (st == RegistrationState.Ok) ok++;
+                else if (st == RegistrationState.Failed) bad++;
+            }
+            if (ok > 0) {
+                statusText.setText(on.size() == 1 ? getString(R.string.connected)
+                        : getString(R.string.connected_n, ok, on.size()));
+            } else if (bad == on.size()) {
+                statusText.setText(R.string.failed);
+            } else {
+                statusText.setText(R.string.connecting);
+            }
+        }
     }
 
     // ---------- permissions ----------
@@ -147,22 +196,40 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
         super.onRequestPermissionsResult(code, permissions, results);
         sip.reloadAudioDevices();
         loadContacts();
+        updateAudioInfo();
+        if (btRequestedByUser) {
+            btRequestedByUser = false;
+            if (Build.VERSION.SDK_INT >= 31 && !granted(Manifest.permission.BLUETOOTH_CONNECT)
+                    && !ActivityCompat.shouldShowRequestPermissionRationale(this,
+                    Manifest.permission.BLUETOOTH_CONNECT)) {
+                // Denied for good: only the app settings screen can change it now.
+                toast(R.string.bt_permission_needed);
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+            } else if (granted(Manifest.permission.BLUETOOTH_CONNECT)) {
+                SipManager.openBluetoothSettings(this);
+            }
+        }
     }
 
     // ---------- tabs ----------
 
-    private void setupTabs() {
-        BottomNavigationView nav = findViewById(R.id.nav);
+    private void setupTabs(boolean fresh) {
+        nav = findViewById(R.id.nav);
         nav.setOnItemSelectedListener(item -> {
-            int id = item.getItemId();
-            show(R.id.pageDialer, id == R.id.tabDialer);
-            show(R.id.pageHistory, id == R.id.tabHistory);
-            show(R.id.pageContacts, id == R.id.tabContacts);
-            show(R.id.pageSettings, id == R.id.tabSettings);
-            if (id == R.id.tabHistory) loadHistory();
+            applyTab(item.getItemId());
             return true;
         });
-        if (!Prefs.hasAccount(this)) nav.setSelectedItemId(R.id.tabSettings);
+        if (fresh && !Prefs.hasAccount(this)) nav.setSelectedItemId(R.id.tabSettings);
+        else applyTab(nav.getSelectedItemId());
+    }
+
+    private void applyTab(int id) {
+        show(R.id.pageDialer, id == R.id.tabDialer);
+        show(R.id.pageHistory, id == R.id.tabHistory);
+        show(R.id.pageContacts, id == R.id.tabContacts);
+        show(R.id.pageSettings, id == R.id.tabSettings);
+        if (id == R.id.tabHistory) loadHistory();
     }
 
     private void show(int id, boolean visible) {
@@ -199,6 +266,43 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
             return true;
         });
         findViewById(R.id.btnCall).setOnClickListener(v -> call(dialInput.getText().toString()));
+        fromButton = findViewById(R.id.btnFromAccount);
+        fromButton.setOnClickListener(v -> chooseAccount());
+    }
+
+    private void updateFromButton() {
+        SipAccount active = Accounts.active(this);
+        if (Accounts.enabled(this).size() < 2 || active == null) {
+            fromButton.setVisibility(View.GONE);
+            return;
+        }
+        fromButton.setVisibility(View.VISIBLE);
+        fromButton.setText(getString(R.string.call_from, active.title()));
+    }
+
+    private void chooseAccount() {
+        List<SipAccount> on = Accounts.enabled(this);
+        SipAccount active = Accounts.active(this);
+        String[] names = new String[on.size()];
+        int checked = 0;
+        for (int i = 0; i < names.length; i++) {
+            names[i] = on.get(i).title();
+            if (active != null && on.get(i).id.equals(active.id)) checked = i;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.choose_account)
+                .setSingleChoiceItems(names, checked, (d, which) -> {
+                    setActiveAccount(on.get(which).id);
+                    d.dismiss();
+                })
+                .show();
+    }
+
+    private void setActiveAccount(String id) {
+        Accounts.setActive(this, id);
+        sip.refreshDefaultAccount();
+        updateFromButton();
+        refreshBalance();
     }
 
     private void call(String number) {
@@ -213,6 +317,15 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
         } else {
             toast(R.string.call_failed);
         }
+    }
+
+    /** Calls from a specific account (used by history), then falls back to the chosen one. */
+    private void call(String number, String accountId) {
+        if (accountId != null && !accountId.isEmpty()) {
+            SipAccount a = Accounts.byId(this, accountId);
+            if (a != null && a.enabled) setActiveAccount(a.id);
+        }
+        call(number);
     }
 
     private void toast(int text) {
@@ -288,7 +401,8 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
                     : e.incoming ? R.string.incoming : R.string.outgoing);
             String sub = kind + "  •  " + DateFormat.format("dd MMM, hh:mm a", e.time)
                     + "  •  " + DateUtils.formatElapsedTime(e.duration)
-                    + (e.recording.isEmpty() ? "" : "  •  🎙");
+                    + (e.recording.isEmpty() ? "" : "  •  🎙")
+                    + (e.account.isEmpty() ? "" : "  •  " + e.account);
             historyAdapter.add(new Row(e.number, sub, e.number, e));
         }
     }
@@ -296,7 +410,7 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
     private void historyOptions(Row row) {
         File file = new File(row.entry.recording);
         if (row.entry.recording.isEmpty() || !file.exists()) {
-            call(row.number);
+            call(row.number, row.entry.accountId);
             return;
         }
         String[] options = {getString(R.string.call_back), getString(R.string.play),
@@ -304,7 +418,7 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
         new AlertDialog.Builder(this)
                 .setTitle(row.number)
                 .setItems(options, (d, which) -> {
-                    if (which == 0) call(row.number);
+                    if (which == 0) call(row.number, row.entry.accountId);
                     else if (which == 1) play(file);
                     else if (which == 2) share(file);
                     else if (file.delete()) loadHistory();
@@ -386,65 +500,35 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
 
     // ---------- settings ----------
 
-    private String field(int id) {
-        return ((EditText) findViewById(id)).getText().toString().trim();
-    }
-
-    private void fill(int id, String key) {
-        ((EditText) findViewById(id)).setText(Prefs.str(this, key));
+    private static String text(EditText field) {
+        return field.getText().toString().trim();
     }
 
     @SuppressLint("BatteryLife")
     private void setupSettings() {
-        fill(R.id.setUser, "user");
-        fill(R.id.setPassword, "password");
-        fill(R.id.setServer, "server");
-        fill(R.id.setAuthUser, "authUser");
-        fill(R.id.setBalanceUrl, "balanceUrl");
-        fill(R.id.setBalanceKey, "balanceKey");
+        accountList = findViewById(R.id.accountList);
+        findViewById(R.id.btnAddAccount).setOnClickListener(v -> editAccount(null));
 
         SharedPreferences prefs = Prefs.get(this);
-        RadioGroup transport = findViewById(R.id.setTransport);
-        String saved = prefs.getString("transport", "UDP");
-        transport.check("TLS".equals(saved) ? R.id.tls : "TCP".equals(saved) ? R.id.tcp : R.id.udp);
         MaterialSwitch auto = findViewById(R.id.setAutoRecord);
         auto.setChecked(prefs.getBoolean("autoRecord", false));
+        auto.setOnCheckedChangeListener((CompoundButton button, boolean on) ->
+                prefs.edit().putBoolean("autoRecord", on).apply());
 
-        MaterialButton save = findViewById(R.id.btnSave);
-        save.setOnClickListener(v -> {
-            if (sip.currentCall() != null) return;
-            String server = field(R.id.setServer).replaceFirst("^sips?:", "");
-            if (field(R.id.setUser).isEmpty() || server.isEmpty()) {
-                toast(R.string.fill_required);
-                return;
-            }
-            int t = transport.getCheckedRadioButtonId();
-            prefs.edit()
-                    .putString("user", field(R.id.setUser))
-                    .putString("password", ((EditText) findViewById(R.id.setPassword)).getText().toString())
-                    .putString("server", server)
-                    .putString("authUser", field(R.id.setAuthUser))
-                    .putString("balanceUrl", field(R.id.setBalanceUrl))
-                    .putString("balanceKey", field(R.id.setBalanceKey))
-                    .putString("transport", t == R.id.tls ? "TLS" : t == R.id.tcp ? "TCP" : "UDP")
-                    .putBoolean("autoRecord", auto.isChecked())
-                    .apply();
-            sip.applyAccount();
-            SipService.start(this);
-            refreshBalance();
-            toast(R.string.saved);
+        RadioGroup lang = findViewById(R.id.setLang);
+        String saved = Prefs.str(this, "lang");
+        lang.check("en".equals(saved) ? R.id.langEn : "bn".equals(saved) ? R.id.langBn : R.id.langAuto);
+        lang.setOnCheckedChangeListener((RadioGroup group, int checkedId) -> {
+            String tag = checkedId == R.id.langEn ? "en" : checkedId == R.id.langBn ? "bn" : "";
+            if (!tag.equals(Prefs.str(this, "lang"))) Lang.set(this, tag);
         });
 
-        findViewById(R.id.btnLogout).setOnClickListener(v -> {
-            if (sip.currentCall() != null) return;
-            prefs.edit().remove("user").remove("password").remove("server").remove("authUser").apply();
-            fill(R.id.setUser, "user");
-            fill(R.id.setPassword, "password");
-            fill(R.id.setServer, "server");
-            fill(R.id.setAuthUser, "authUser");
-            sip.applyAccount();
-            SipService.stop(this);
+        audioInfo = findViewById(R.id.audioInfo);
+        audioInfo.setOnClickListener(v -> {
+            sip.reloadAudioDevices();
+            updateAudioInfo();
         });
+        findViewById(R.id.btnBluetooth).setOnClickListener(v -> bluetoothButton());
 
         findViewById(R.id.btnBattery).setOnClickListener(v -> {
             PowerManager pm = getSystemService(PowerManager.class);
@@ -455,6 +539,168 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
                         Uri.parse("package:" + getPackageName())));
             }
         });
+
+        updateAccountRows();
+        updateAudioInfo();
+    }
+
+    // ---------- accounts ----------
+
+    private String statusLabel(SipAccount a) {
+        if (!a.enabled) return getString(R.string.reg_off);
+        RegistrationState st = sip.registrationOf(a.id);
+        if (st == RegistrationState.Ok) return getString(R.string.reg_ok);
+        if (st == RegistrationState.Failed) return getString(R.string.reg_failed);
+        return getString(R.string.reg_connecting);
+    }
+
+    private void updateAccountRows() {
+        if (accountList == null) return;
+        accountList.removeAllViews();
+        List<SipAccount> all = Accounts.all(this);
+        findViewById(R.id.accountsEmpty).setVisibility(all.isEmpty() ? View.VISIBLE : View.GONE);
+        for (SipAccount a : all) {
+            View row = getLayoutInflater().inflate(R.layout.item_account, accountList, false);
+            ((TextView) row.findViewById(R.id.accTitle)).setText(a.title());
+            ((TextView) row.findViewById(R.id.accSub)).setText(a.user + "@" + a.domain());
+            TextView status = row.findViewById(R.id.accStatus);
+            status.setText(statusLabel(a));
+            RegistrationState st = sip.registrationOf(a.id);
+            int color = !a.enabled ? R.color.gray
+                    : st == RegistrationState.Ok ? R.color.green
+                    : st == RegistrationState.Failed ? R.color.red : R.color.gray;
+            status.setTextColor(ContextCompat.getColor(this, color));
+            row.setOnClickListener(v -> editAccount(a));
+            accountList.addView(row);
+        }
+    }
+
+    /** Shows the add/edit form. Pass null to add a new account. */
+    private void editAccount(SipAccount existing) {
+        if (sip.currentCall() != null) {
+            toast(R.string.busy_in_call);
+            return;
+        }
+        SipAccount acc = existing != null ? existing : new SipAccount();
+        View form = getLayoutInflater().inflate(R.layout.dialog_account, null);
+        EditText label = form.findViewById(R.id.accLabel);
+        EditText user = form.findViewById(R.id.accUser);
+        EditText password = form.findViewById(R.id.accPassword);
+        EditText server = form.findViewById(R.id.accServer);
+        EditText authUser = form.findViewById(R.id.accAuthUser);
+        EditText balanceUrl = form.findViewById(R.id.accBalanceUrl);
+        EditText balanceKey = form.findViewById(R.id.accBalanceKey);
+        RadioGroup transport = form.findViewById(R.id.accTransport);
+        MaterialSwitch enabled = form.findViewById(R.id.accEnabled);
+
+        label.setText(acc.label);
+        user.setText(acc.user);
+        password.setText(acc.password);
+        server.setText(acc.server);
+        authUser.setText(acc.authUser);
+        balanceUrl.setText(acc.balanceUrl);
+        balanceKey.setText(acc.balanceKey);
+        transport.check("TLS".equals(acc.transport) ? R.id.accTls
+                : "TCP".equals(acc.transport) ? R.id.accTcp : R.id.accUdp);
+        enabled.setChecked(acc.enabled);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(existing == null ? R.string.add_account : R.string.edit_account)
+                .setView(form)
+                .setPositiveButton(R.string.save, null)
+                .setNegativeButton(R.string.cancel, null);
+        if (existing != null) builder.setNeutralButton(R.string.delete_account, null);
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(d -> {
+            dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String host = text(server).replaceFirst("^sips?:", "");
+                if (text(user).isEmpty() || host.isEmpty()) {
+                    toast(R.string.fill_required);
+                    return;
+                }
+                SipAccount n = new SipAccount();
+                n.id = acc.id;
+                n.label = text(label);
+                n.user = text(user);
+                n.password = password.getText().toString();
+                n.server = host;
+                n.authUser = text(authUser);
+                int t = transport.getCheckedRadioButtonId();
+                n.transport = t == R.id.accTls ? "TLS" : t == R.id.accTcp ? "TCP" : "UDP";
+                n.balanceUrl = text(balanceUrl);
+                n.balanceKey = text(balanceKey);
+                n.enabled = enabled.isChecked();
+                if (Accounts.duplicate(this, n)) {
+                    toast(R.string.duplicate_account);
+                    return;
+                }
+                boolean first = Accounts.all(this).isEmpty();
+                Accounts.upsert(this, n);
+                if (first) Accounts.setActive(this, n.id);
+                accountsChanged();
+                toast(R.string.saved);
+                dialog.dismiss();
+            });
+            if (existing != null) {
+                dialog.getButton(DialogInterface.BUTTON_NEUTRAL)
+                        .setOnClickListener(v -> confirmDelete(existing, dialog));
+            }
+        });
+        dialog.show();
+    }
+
+    private void confirmDelete(SipAccount account, AlertDialog parent) {
+        new AlertDialog.Builder(this)
+                .setMessage(R.string.delete_account_confirm)
+                .setPositiveButton(R.string.yes, (d, w) -> {
+                    Accounts.remove(this, account.id);
+                    accountsChanged();
+                    parent.dismiss();
+                })
+                .setNegativeButton(R.string.no, null)
+                .show();
+    }
+
+    /** Re-registers after any change to the account list. */
+    private void accountsChanged() {
+        sip.applyAccounts();
+        if (Accounts.hasAny(this)) SipService.start(this);
+        else SipService.stop(this);
+        updateStatus();
+        updateAccountRows();
+        updateFromButton();
+        refreshBalance();
+    }
+
+    // ---------- audio and Bluetooth ----------
+
+    private void updateAudioInfo() {
+        if (audioInfo == null) return;
+        StringBuilder names = new StringBuilder();
+        for (AudioDevice d : sip.outputs()) {
+            if (names.length() > 0) names.append(", ");
+            String label = SipManager.deviceLabel(this, d);
+            names.append(label);
+            if (SipManager.isBluetooth(d) && !label.equals(d.getDeviceName())) {
+                names.append(" (").append(d.getDeviceName()).append(")");
+            }
+        }
+        String list = names.length() == 0 ? getString(R.string.audio_none) : names.toString();
+        String message = getString(R.string.audio_detected, list);
+        if (Build.VERSION.SDK_INT >= 31 && !granted(Manifest.permission.BLUETOOTH_CONNECT)) {
+            message = message + "\n" + getString(R.string.bt_permission_needed);
+        }
+        audioInfo.setText(message);
+    }
+
+    private void bluetoothButton() {
+        if (Build.VERSION.SDK_INT >= 31 && !granted(Manifest.permission.BLUETOOTH_CONNECT)) {
+            btRequestedByUser = true;
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 3);
+            return;
+        }
+        SipManager.openBluetoothSettings(this);
     }
 
     // ---------- balance ----------
@@ -467,16 +713,19 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
         }
     }
 
-    /** Reads the balance from the provider's web API, if one is configured. */
+    /** Reads the balance of the account used for calls from the provider's web API. */
     private void refreshBalance() {
-        String template = Prefs.str(this, "balanceUrl");
-        if (template.isEmpty()) {
+        int token = ++balanceSeq;
+        SipAccount acc = Accounts.active(this);
+        if (acc == null || acc.balanceUrl.isEmpty()) {
             balanceText.setText(R.string.balance_not_set);
             return;
         }
-        String url = template.replace("{user}", encode(Prefs.str(this, "user")))
-                .replace("{pass}", encode(Prefs.str(this, "password")));
-        String key = Prefs.str(this, "balanceKey");
+        String url = acc.balanceUrl.replace("{user}", encode(acc.user))
+                .replace("{pass}", encode(acc.password));
+        String key = acc.balanceKey;
+        String title = acc.title();
+        boolean several = Accounts.enabled(this).size() > 1;
         balanceText.setText(R.string.balance_loading);
         new Thread(() -> {
             String result;
@@ -486,9 +735,12 @@ public class MainActivity extends AppCompatActivity implements SipManager.Listen
                 result = null;
             }
             String value = result;
-            runOnUiThread(() -> balanceText.setText(value == null
-                    ? getString(R.string.balance_error)
-                    : getString(R.string.balance_value, value)));
+            runOnUiThread(() -> {
+                if (token != balanceSeq) return; // a newer request replaced this one
+                if (value == null) balanceText.setText(R.string.balance_error);
+                else if (several) balanceText.setText(getString(R.string.balance_value_acc, title, value));
+                else balanceText.setText(getString(R.string.balance_value, value));
+            });
         }).start();
     }
 

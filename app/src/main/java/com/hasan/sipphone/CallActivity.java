@@ -2,6 +2,7 @@ package com.hasan.sipphone;
 
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,6 +11,7 @@ import android.text.format.DateUtils;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -26,12 +28,15 @@ import java.util.List;
 
 public class CallActivity extends AppCompatActivity implements SipManager.Listener {
     static final String EXTRA_ANSWER = "answer";
+    private static final int REQ_MIC = 1;
+    private static final int REQ_BLUETOOTH = 2;
 
     private SipManager sip;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock proximity;
-    private TextView number, status;
+    private TextView number, status, account;
     private MaterialButton answer, hangup, mute, speaker, hold, record, keypad;
+    private boolean bluetoothAsked;
 
     private final Runnable tick = new Runnable() {
         @Override
@@ -50,6 +55,7 @@ public class CallActivity extends AppCompatActivity implements SipManager.Listen
 
         number = findViewById(R.id.callNumber);
         status = findViewById(R.id.callStatus);
+        account = findViewById(R.id.callAccount);
         answer = findViewById(R.id.btnAnswer);
         hangup = findViewById(R.id.btnHangup);
         mute = findViewById(R.id.btnMute);
@@ -108,7 +114,7 @@ public class CallActivity extends AppCompatActivity implements SipManager.Listen
     private void answerCall() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, 1);
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
             return;
         }
         Call call = sip.currentCall();
@@ -118,6 +124,13 @@ public class CallActivity extends AppCompatActivity implements SipManager.Listen
     @Override
     public void onRequestPermissionsResult(int code, @NonNull String[] permissions, @NonNull int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == REQ_BLUETOOTH) {
+            // The headset list is only complete once the permission is granted.
+            sip.reloadAudioDevices();
+            render();
+            chooseAudio();
+            return;
+        }
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) answerCall();
     }
 
@@ -139,6 +152,14 @@ public class CallActivity extends AppCompatActivity implements SipManager.Listen
         boolean live = s == Call.State.StreamsRunning;
         number.setText(SipManager.numberOf(call));
 
+        String via = sip.callAccountLabel();
+        if (!via.isEmpty() && Accounts.all(this).size() > 1) {
+            account.setText(getString(R.string.via_account, via));
+            account.setVisibility(View.VISIBLE);
+        } else {
+            account.setVisibility(View.GONE);
+        }
+
         if (ringing) status.setText(R.string.incoming_call);
         else if (live) status.setText(DateUtils.formatElapsedTime(call.getDuration()));
         else if (s == Call.State.Paused) status.setText(R.string.on_hold);
@@ -153,7 +174,7 @@ public class CallActivity extends AppCompatActivity implements SipManager.Listen
         record.setEnabled(live);
         hold.setEnabled(live || s == Call.State.Paused);
         AudioDevice out = call.getOutputAudioDevice();
-        speaker.setText(out == null ? getString(R.string.audio) : label(out));
+        speaker.setText(out == null ? getString(R.string.audio) : SipManager.deviceLabel(this, out));
 
         boolean nearEar = !ringing && (out == null || out.getType() == AudioDevice.Type.Earpiece);
         if (proximity != null) {
@@ -166,29 +187,34 @@ public class CallActivity extends AppCompatActivity implements SipManager.Listen
         if (proximity != null && proximity.isHeld()) proximity.release();
     }
 
-    private String label(AudioDevice d) {
-        AudioDevice.Type t = d.getType();
-        if (t == AudioDevice.Type.Earpiece) return getString(R.string.earpiece);
-        if (t == AudioDevice.Type.Speaker) return getString(R.string.speaker);
-        if (t == AudioDevice.Type.Bluetooth || t == AudioDevice.Type.HearingAid) {
-            return getString(R.string.bluetooth);
-        }
-        if (t == AudioDevice.Type.Headset || t == AudioDevice.Type.Headphones) {
-            return getString(R.string.headset);
-        }
-        return d.getDeviceName();
-    }
-
     private void chooseAudio() {
+        // Android 12+ hides Bluetooth headsets until this permission is granted.
+        if (Build.VERSION.SDK_INT >= 31 && !bluetoothAsked
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT)
+                != PackageManager.PERMISSION_GRANTED) {
+            bluetoothAsked = true;
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.BLUETOOTH_CONNECT}, REQ_BLUETOOTH);
+            return;
+        }
         List<AudioDevice> devices = sip.outputs();
-        if (devices.isEmpty()) return;
+        if (devices.isEmpty()) {
+            Toast.makeText(this, R.string.no_bt_found, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!sip.hasBluetoothOutput()) {
+            Toast.makeText(this, R.string.no_bt_found, Toast.LENGTH_LONG).show();
+        }
         String[] names = new String[devices.size()];
         for (int i = 0; i < names.length; i++) {
-            names[i] = label(devices.get(i)) + " (" + devices.get(i).getDeviceName() + ")";
+            AudioDevice d = devices.get(i);
+            String label = SipManager.deviceLabel(this, d);
+            names[i] = label.equals(d.getDeviceName()) ? label : label + " (" + d.getDeviceName() + ")";
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.audio)
                 .setItems(names, (dialog, which) -> sip.useDevice(devices.get(which)))
+                .setNeutralButton(R.string.bt_settings, (dialog, which) -> SipManager.openBluetoothSettings(this))
                 .show();
     }
 

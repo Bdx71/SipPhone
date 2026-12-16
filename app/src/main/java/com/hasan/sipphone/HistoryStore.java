@@ -20,6 +20,8 @@ final class HistoryStore {
         long time;
         int duration;
         String recording = "";
+        String accountId = "";
+        String account = "";
     }
 
     private HistoryStore() {}
@@ -37,6 +39,8 @@ final class HistoryStore {
                 e.time = o.optLong("t");
                 e.duration = o.optInt("d");
                 e.recording = o.optString("r");
+                e.accountId = o.optString("ai");
+                e.account = o.optString("an");
                 list.add(e);
             }
         } catch (JSONException ignored) {
@@ -53,7 +57,8 @@ final class HistoryStore {
             for (int i = 0; i < list.size() && i < MAX; i++) {
                 Entry x = list.get(i);
                 a.put(new JSONObject().put("n", x.number).put("i", x.incoming).put("m", x.missed)
-                        .put("t", x.time).put("d", x.duration).put("r", x.recording));
+                        .put("t", x.time).put("d", x.duration).put("r", x.recording)
+                        .put("ai", x.accountId).put("an", x.account));
             }
         } catch (JSONException ignored) {
             return;
